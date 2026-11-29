@@ -19,6 +19,7 @@ Once the API has stabilized this project will adopt semantic versioning, the fir
 
 ### Changed
 
+- Updated to `vqm` version `0.1.xx`.
 - Moved `dt_sum` from `ImuIntegrator` to `ImuIntegral`.
 - Change `euler_variance` to use `RollPitchYaw` struct.
 - Better alignment of Kalman filter `Xyz`, `Xy`, and `Z` variants.
