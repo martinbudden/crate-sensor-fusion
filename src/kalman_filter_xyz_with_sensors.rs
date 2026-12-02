@@ -354,8 +354,8 @@ impl KalmanFilterXyzWithSensors {
     pub fn find_snapshot(&self, sensor_time_us: u64) -> Option<(SnapshotXyz, usize)> {
         let mut match_idx = None;
 
-        for ii in 0..self.history.snapshot.len() {
-            let timestamp_us = self.history.snapshot[ii].timestamp_us;
+        for (ii, item) in self.history.snapshot.iter().enumerate().take(self.history.snapshot.len()) {
+            let timestamp_us = item.timestamp_us;
             // Skip uninitialized buffer slots at system startup
             if timestamp_us == 0 {
                 continue;

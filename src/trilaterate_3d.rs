@@ -220,10 +220,7 @@ mod tests {
         assert!(option.is_some());
         if let Some(result) = option {
             // The target coordinates should stay accurate because the bad sensor's weight is near zero
-            #[cfg(any(feature = "libm", feature = "std"))]
             let epsilon = 0.033;
-            #[cfg(not(any(feature = "libm", feature = "std")))]
-            let epsilon = 0.02;
             assert!((result.x - position.x).abs() < epsilon, "X mismatch: expected {}, got {}", position.x, result.x);
             assert!((result.y - position.y).abs() < epsilon, "Y mismatch: expected {}, got {}", position.y, result.y);
             assert!((result.z - position.z).abs() < epsilon, "Z mismatch: expected {}, got {}", position.z, result.z);

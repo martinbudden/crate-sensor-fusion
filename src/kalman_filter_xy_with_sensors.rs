@@ -111,7 +111,7 @@ impl KalmanFilterXyWithSensors {
         self.predict_covariance(orientation_noise, dt);
 
         #[cfg(feature = "oooc")]
-        self.push_snapshot(timestamp_us, imu_integral.delta_pos_ned_m, imu_integral.delta_vel_ned_mps);
+        self.push_snapshot(timestamp_us, imu_integral.delta_pos_ned_m.into(), imu_integral.delta_vel_ned_mps.into());
         _ = timestamp_us;
     }
 
@@ -230,8 +230,8 @@ impl KalmanFilterXyWithSensors {
     pub fn find_snapshot(&self, sensor_time_us: u64) -> Option<(SnapshotXy, usize)> {
         let mut match_idx = None;
 
-        for ii in 0..self.history.snapshot.len() {
-            let timestamp_us = self.history.snapshot[ii].timestamp_us;
+        for (ii, item) in self.history.snapshot.iter().enumerate().take(self.history.snapshot.len()) {
+            let timestamp_us = item.timestamp_us;
             // Skip uninitialized buffer slots at system startup
             if timestamp_us == 0 {
                 continue;

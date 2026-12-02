@@ -24,8 +24,7 @@ The Madgwick filter and Kalman filters have been optimized for computational eff
 Here's a simple example that uses a Madgwick filter to calculate the orientation by fusing accelerometer and gyro values:
 
 ```rust
-use sensor_fusion::{MadgwickFilterf32, SensorFusion};
-use vqm::Vector3f32;
+use {crate::sensor_fusion::{MadgwickFilterf32, SensorFusion}, vqm::Vector3f32};
 
 fn main() {
     let mut madgwick = MadgwickFilterf32::new();
@@ -52,7 +51,11 @@ the standard version used in many implementations, see [Optimization](#opt) belo
 
 The Madgwick filter also supports three-way fusing of accelerometer, gyroscope, and magnetometer readings:
 
-```text
+```rust
+use {crate::sensor_fusion::{MadgwickFilterf32, SensorFusion}, vqm::Vector3f32};
+let dt = 0.001; let acc = Vector3f32::default(); let gyro_rps = Vector3f32::default(); let mag = Vector3f32::default();;
+
+let mut madgwick = MadgwickFilterf32::default();
 let orientation = madgwick.fuse_acc_gyro_mag(acc, gyro_rps, mag, dt);
 ```
 
@@ -60,8 +63,9 @@ let orientation = madgwick.fuse_acc_gyro_mag(acc, gyro_rps, mag, dt);
 
 The Mahony filter has the same interface as the Madgwick filter:
 
-```text
-use crate::sensor_fusion::{MahonyFilterf32,SensorFusion};
+```rust
+use {crate::sensor_fusion::{MahonyFilterf32, SensorFusion}, vqm::Vector3f32};
+let dt = 0.001; let acc = Vector3f32::default(); let gyro_rps = Vector3f32::default();
 
 let mut mahony = MahonyFilterf32::default();
 
@@ -146,7 +150,7 @@ for example: a GPS, a barometer, a rangefinder, and an optical flow device.
 
 (Note: The control input is normally denoted as `u`, the predicted measurement as `x`, and the actual measurement as `z`.)
 
-The correction step doesn't simply replace the predicted value `x` with the measured value `z`,
+The *correction step* doesn't simply replace the predicted value `x` with the measured value `z`,
 instead it (simplistically speaking) uses a weighted mean of the two values.
 
 That mean is weighted according to how confident we are in the values from our sensors. So, for example,
@@ -162,14 +166,13 @@ Each sensor will have its matrix `R`. So there will be separate matrices `R_gps`
 It is possible to create a Kalman filter that takes accelerometer and gyroscope values as control inputs
 and from those estimates orientation, position and velocity.
 
-However this is computationally very expensive: in 3D the Kalman filter would need massive 15x15
+However this is computationally very expensive: in 3D the Kalman filter would need 15x15
 state transition (`F`) and state covariance (`P`) matrices.
-(Position, velocity, attitude, accelerometer bias, and gyroscope bias: each of those being 3D vectors.)
+(State being: position, velocity, attitude, accelerometer bias, and gyroscope bias; each of those being 3D vectors.)
 Even in 2D, 10x10 matrices are needed.
 
 Since the calculation of attitude is non-linear, the Kalman filter needs to calculate
-the [Jacobian](https://en.wikipedia.org/wiki/Jacobian_matrix_and_determinant)
-of the state transition matrix
+the [Jacobian](https://en.wikipedia.org/wiki/Jacobian_matrix_and_determinant) of the state transition matrix
 `F = ∂f(x,u )/∂x`
 as well as multiplying and inverting these large matrices.
 
@@ -177,26 +180,26 @@ A computationally less expensive approach is to remove the responsibility for ca
 the Kalman filter and use a another sensor fusion filter (ie a Mahony or Madgwick) filter to do this:
 
 ```text
-╭─────╮  ┌────────┐            Accₛ/Gyroₛ          ┌────────────┐
-│     │  │ SIGNAL ├────────────────▶───────────────┤   FLIGHT   │
-│ Imu ├─▶┤ FILTER │ Accₛ  ┌──────────┐             │ CONTROLLER │
-│     │  │        ├───▶───┤ MADGWICK ├─────▶───────┤   (PIDS)   │
-╰──┬──╯  └────────┘ Gyroₛ │  FILTER  │ Orientation └────────────┘
+╭─────╮  ┌────────┐            Accₛ/Gyroₛ           ┌────────────┐
+│     │  │ SIGNAL ├────────────────▶────────────────┤   FLIGHT   │
+│ Imu ├─▶┤ FILTER │ Accₛ  ┌──────────┐              │ CONTROLLER │
+│     │  │        ├───▶───┤ MADGWICK ├──────▶───────┤   (PIDS)   │
+╰──┬──╯  └────────┘ Gyroₛ │  FILTER  │ Orientationₑ └────────────┘
    │                      └─┬──┬──┬──┘
-   ▼ Accₛ(unfiltered)       │  │  ▲ Yaw
+   ▼ Accₛ(unfiltered)       │  │  ▲ Yawₑ
    │                        │  │  │   ╭──────────────╮
    │            Orientation ▼  │  └─◀─┤ Magnetometer │
 ┌──┴─────────┐              │  │      ╰──────────────╯
 │    IMU     ├─────◀────────┘  │
-│ INTEGRATOR │                 ▲ Yaw(calculated)
+│ INTEGRATOR │                 ▲ Yawₑ(calculated)
 └──┬─────────┘               ╭─┴───╮
    │                    ┌──◀─┤ Gps │
  delta_posₑ             │    ╰─────╯
  delta_velₑ           Positionₑ
  OE sensitivities     Velocityₑ
-   │                ┌───┴────┐           Positionₑ  ┌───────────┐
-   └──────▶─────────┤ KALMAN ├────────────▶─────────┤ AUTOPILOT │
-                    │ FILTER │           Velocityₑ  └───────────┘
+   │                ┌───┴────┐         Positionₑ     ┌───────────┐
+   └──────▶─────────┤ KALMAN ├────────────▶──────────┤ AUTOPILOT │
+                    │ FILTER │         Velocityₑ     └───────────┘
                     └────┬───┘
                          │
        Barometer, etc ─▶─┘
@@ -253,8 +256,8 @@ A naïve implementation of a 3D position Kalman filter is computationally very e
 | `S` | innovation covariance matrix    | 9 x 9 matrix | calculated                                  |
 | `K` | Kalman gain matrix              | 9 x 3        | calculated                                  |
 
-As you can see the **predict** step requires multiplying 9x9 matrices,
-and the **correct** step requires 9x9 matrix multiplication and inversion.
+As you can see the *predict step* requires multiplying 9x9 matrices,
+and the *correct step* requires 9x9 matrix multiplication and inversion.
 
 9×9 matrix multiplication requires 729 scalar multiplications and 648 additions, inversion even more.
 
@@ -280,7 +283,7 @@ F = │  0  0  0    0   1   0      0   -dt     0  |
 
 Calculating `P = F·P·Fᵀ` directly by matrix multiplication and transposition is clearly extremely wasteful.
 
-So, instead of performing operations on the entire 9x9 matrix, we can split the 9x9 matrix `P` into nine 3x3 submatrices:
+So, instead of performing operations using 9x9 matrices, we can split the 9x9 matrices `P` and `F` into nine 3x3 submatrices:
 
 ```text
 ┌                 9x9                  ┐
@@ -299,7 +302,7 @@ So, instead of performing operations on the entire 9x9 matrix, we can split the 
 └                                      ┘
 ```
 
-The calculation `P = F·P·Fᵀ` in the predict phase becomes a sequence of operations on the 3x3 submatrices.
+The calculation `P = F·P·Fᵀ` in the *predict step* becomes a sequence of operations on the 3x3 submatrices.
 
 By exploiting the sparseness and symmetry of `F` we ca can reduce the calculation of `F·P·Fᵀ`
 from 1458 scalar multiplications and 1296 scalar additions to 138 scalar multiplications and 126 scalar additions/subtractions.
@@ -308,7 +311,7 @@ That is over a 10-times increase in speed.
 This is important because it means that, on any given processor, we can run the Kalman filter at a higher rate.
 It also speeds up the rewind phase when using out of order corrections.
 
-In the correct phase we also use these submatrices.
+In the *correct step* we also use these submatrices.
 In particular we do not need to invert the full 9x9 matrix `S`, instead we invert the relevant submatrix.
 
 - for a 3D measurement correction (eg position from GPS) this means inverting a 3x3 submatrix.
@@ -332,7 +335,7 @@ the time that it was received. There are a number of ways to handle this, includ
 
 1. Rewind and fast-forward: Maintain a history of the filter states and inputs, and when a GPS measurement is received, rewind it to the
    time of the GPS measurement, apply the GPS correction, and the fast-forward the measurements to the current time.
-2. Delay compensation: Compensate for the delay by using the GPS velocity to predict the historical position forward to the current time.
+2. Delay compensation: Compensate for the delay by using the GPS velocity to project the historical GPS position forward to the current time.
 
 Delay compensation was added in release `0.0.14`.
 Rewind and fast-forward is under development and will be added in a future release under the feature flag
@@ -369,7 +372,7 @@ All code is written in Python, and the book itself is written using Jupyter Note
 
 ## Madgwick Filter Optimization {#opt}
 
-Classically, the calculation of the Madgwick gradient descent corrective step involves multiplication of a vector by a matrix,
+Classically, the calculation of the Madgwick *gradient descent corrective step* involves multiplication of a vector by a matrix,
 this involves a total of 54 arithmetic operations for the acc/gyro case.
 
 However, because both the matrix and vector contain zero elements, and because there is some symmetry in the matrix,
@@ -382,7 +385,7 @@ but the original C++ version of `MadgwickFilter::update_orientation` (equivalent
 took or under 20 microseconds on a 240 MHz ESP32 S3.
 
 The aim is to be able to run sensor fusion a part of a Gyro/PID loop running at 8kHz. That means everything
-(including reading the IMU, filtering the output, performing sensor fusion and calculation the motor outputs
+(including reading the IMU, filtering the output, performing sensor fusion, and calculating the motor outputs
 using a PID controller) needs to run in 125 microseconds. This is currently looking achievable.
 
 ```rust
